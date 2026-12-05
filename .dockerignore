@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!checkpoint.json
+!config.py
+!model.py
+!server.py
+!test_snapshot.py
+!test_server.py
