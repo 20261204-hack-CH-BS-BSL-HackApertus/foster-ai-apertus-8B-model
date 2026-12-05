@@ -1,0 +1,42 @@
+services:
+  model:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${FOSTER_MODEL_IMAGE_TAG:-foster-apertus-8b:dev}
+    platform: linux/amd64
+    gpus: all
+    user: "65534:65534"
+    read_only: true
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    volumes:
+      - type: bind
+        source: ${FOSTER_SNAPSHOT_SOURCE:?choose the content-verified snapshot directory}
+        target: /snapshot
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      FOSTER_SNAPSHOT_DIR: /snapshot
+      FOSTER_MODEL_PORT: ${FOSTER_MODEL_PORT:?choose the loopback serving port}
+    deploy:
+      resources:
+        limits:
+          cpus: ${FOSTER_MODEL_CPU_LIMIT:?set FOSTER_MODEL_CPU_LIMIT}
+          memory: ${FOSTER_MODEL_MEMORY_LIMIT:?set FOSTER_MODEL_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import http.client,os; c=http.client.HTTPConnection('127.0.0.1', int(os.environ['FOSTER_MODEL_PORT']), timeout=3); c.request('GET','/health'); raise SystemExit(int(c.getresponse().status != 200))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
